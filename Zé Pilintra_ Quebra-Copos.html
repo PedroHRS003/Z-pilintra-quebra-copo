@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Zé Pilintra: Quebra-Copos</title>
+<meta name="claude:search" content="Jogo arcade em que Zé Pilintra quebra com a bengala os copos de Exu que caem na calçada da Lapa. Toque na tela para mover e golpear; há pontos, combos e três vidas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Limelight&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#141028;color:#f7f2e6;font-family:Figtree,system-ui,sans-serif}
+*{box-sizing:inherit}
+body{display:flex;justify-content:center}
+#jogo{position:relative;width:100%;max-width:480px;height:100%}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#tela{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(20,16,40,.86)}
+h1{font-family:Limelight,Georgia,serif;font-weight:400;font-size:2.6rem;color:#e0243a;margin:0 0 12px}
+p{max-width:30ch;line-height:1.5;margin:0 0 24px}
+button{font:700 1.1rem Figtree,sans-serif;background:#e0243a;color:#fff;border:2px solid #f7f2e6;border-radius:40px;padding:14px 36px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="jogo">
+<canvas aria-label="Jogo do Zé Pilintra"></canvas>
+<div id="tela">
+<h1 id="titulo">Zé Pilintra<br>Quebra-Copos</h1>
+<p id="texto">Toque onde o Zé deve ir: ele desliza e dá a bengalada. Não deixe o copo chegar ao chão. No computador, use as setas e o espaço.</p>
+<button id="botao">Começar a gira</button>
+</div>
+</div>
+<script>
+const c=document.querySelector('canvas'),g=c.getContext('2d'),tela=document.getElementById('tela');
+let W,H,ze,alvo,golpe,copos,cacos,pontos,combo,vidas,t,prox,rodando=false,ultimo=0,audio,recorde=0;
+try{recorde=+localStorage.getItem('zeRecorde')||0}catch(e){}
+function ajustar(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',ajustar);ajustar();
+function som(f,dur,tipo){try{const o=audio.createOscillator(),v=audio.createGain();o.type=tipo;o.frequency.value=f;v.gain.setValueAtTime(.12,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.connect(v).connect(audio.destination);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function iniciar(){try{audio=audio||new AudioContext()}catch(e){}
+ze=alvo=W/2;golpe=0;copos=[];cacos=[];pontos=0;combo=0;vidas=3;t=0;prox=0;rodando=true;tela.style.display='none'}
+function bater(){golpe=.28;som(180,.08,'square')}
+c.addEventListener('pointerdown',e=>{if(!rodando)return;alvo=e.clientX-c.getBoundingClientRect().left;bater()});
+addEventListener('keydown',e=>{if(!rodando)return;if(e.key==='ArrowLeft')alvo=Math.max(30,alvo-60);if(e.key==='ArrowRight')alvo=Math.min(W-30,alvo+60);if(e.key===' '){e.preventDefault();bater()}});
+document.getElementById('botao').onclick=iniciar;
+function fim(){rodando=false;recorde=Math.max(recorde,pontos);try{localStorage.setItem('zeRecorde',recorde)}catch(e){}
+document.getElementById('titulo').textContent='Fim da gira';
+document.getElementById('texto').textContent=`Você fez ${pontos} pontos. Recorde: ${recorde}.`;
+document.getElementById('botao').textContent='Jogar de novo';tela.style.display='flex'}
+function atualizar(dt){t+=dt;prox-=dt;golpe=Math.max(0,golpe-dt);
+ze+=(alvo-ze)*Math.min(1,dt*14);
+if(prox<=0){copos.push({x:30+Math.random()*(W-60),y:-30,v:H*(.22+Math.min(t,90)*.003),ouro:Math.random()<.1});prox=Math.max(.55,1.4-t*.012)}
+const chao=H-60;
+copos=copos.filter(k=>{k.y+=k.v*dt;
+if(golpe>0&&Math.abs(k.x-ze)<62&&k.y>chao-190){combo++;pontos+=(k.ouro?50:10)*Math.min(5,1+Math.floor(combo/5));
+for(let i=0;i<14;i++)cacos.push({x:k.x,y:k.y,vx:(Math.random()-.5)*360,vy:-Math.random()*280,a:1,cor:k.ouro?'#f4c542':'#bfe9ff'});
+som(k.ouro?1400:900+Math.random()*500,.18,'triangle');return false}
+if(k.y>chao){vidas--;combo=0;som(90,.3,'sawtooth');return false}return true});
+cacos=cacos.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=900*dt;p.a-=dt*1.4;return p.a>0});
+if(vidas<=0)fim()}
+function ret(x,y,w,h,cor){g.fillStyle=cor;g.fillRect(x,y,w,h)}
+function circ(x,y,r,cor){g.fillStyle=cor;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function linha(x1,y1,x2,y2,cor,l){g.strokeStyle=cor;g.lineWidth=l;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+function cenario(){ret(0,0,W,H,'#141028');circ(W-60,100,28,'#f7f2e6');
+for(let x=-20;x<W;x+=70){ret(x,H-180-((x*7+500)%90),66,300,'#251d45')}
+g.strokeStyle='#3b2f66';g.lineWidth=22;for(let x=-20;x<W+60;x+=90){g.beginPath();g.arc(x,H-120,45,Math.PI,0);g.stroke();linha(x+45,H-120,x+45,H-55,'#3b2f66',22)}
+ret(0,H-55,W,55,'#e9e4d8');g.strokeStyle='#222';g.lineWidth=9;for(let y=H-42;y<H;y+=20){g.beginPath();for(let x=0;x<=W;x+=10)g.lineTo(x,y+Math.sin(x/22)*6);g.stroke()}}
+function desenharZe(x,y){const branco='#fbfaf5',pele='#7a4a2e',verm='#e0243a';
+linha(x-9,y-45,x-15,y-5,branco,13);linha(x+9,y-45,x+15,y-5,branco,13);
+ret(x-27,y-7,20,9,'#111');ret(x+7,y-7,20,9,'#111');
+ret(x-21,y-98,42,56,branco);
+g.fillStyle=verm;g.beginPath();g.moveTo(x-7,y-96);g.lineTo(x+7,y-96);g.lineTo(x,y-62);g.fill();
+circ(x,y-114,17,pele);ret(x-9,y-108,18,3,'#1b120d');circ(x-6,y-116,2,'#111');circ(x+6,y-116,2,'#111');
+ret(x-31,y-130,62,7,branco);ret(x-18,y-154,36,25,branco);ret(x-18,y-137,36,8,verm);
+const p=golpe>0?1-golpe/.28:0,ang=golpe>0?-2.7+p*3.6:1.2,mx=x+28,my=y-75;
+linha(x+18,y-90,mx,my,branco,11);circ(mx,my,6,pele);
+linha(mx,my,mx+Math.cos(ang)*68,my+Math.sin(ang)*68,'#c98a3c',5);
+linha(x-18,y-90,x-31,y-64,branco,11);circ(x-31,y-62,6,pele)}
+function copo(k){const{x,y}=k;g.fillStyle=k.ouro?'#f4c542':'rgba(191,233,255,.75)';g.beginPath();g.moveTo(x-15,y-20);g.lineTo(x+15,y-20);g.lineTo(x+10,y+18);g.lineTo(x-10,y+18);g.fill();
+ret(x-12,y-4,24,18,k.ouro?'#c98a1c':'#e0243a');linha(x-15,y-20,x+15,y-20,'#fff',3)}
+function quadro(agora){const dt=Math.min(.05,(agora-ultimo)/1000);ultimo=agora;
+if(rodando)atualizar(dt);cenario();
+if(ze===undefined)desenharZe(W/2,H-35);else{copos.forEach(copo);desenharZe(ze,H-35);
+cacos.forEach(p=>{g.globalAlpha=Math.max(0,p.a);ret(p.x,p.y,6,6,p.cor)});g.globalAlpha=1;
+g.fillStyle='#f7f2e6';g.font='700 20px Figtree,sans-serif';g.textAlign='left';g.fillText(pontos+' pontos',16,32);
+if(combo>=5)g.fillText('Combo x'+Math.min(5,1+Math.floor(combo/5)),16,58);
+g.textAlign='right';g.fillStyle='#e0243a';g.fillText('♥'.repeat(Math.max(0,vidas)),W-16,32)}
+requestAnimationFrame(quadro)}
+requestAnimationFrame(quadro);
+</script>
+</body>
+</html>
